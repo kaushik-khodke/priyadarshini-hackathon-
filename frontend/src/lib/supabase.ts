@@ -26,17 +26,22 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
 export async function callEdgeFunction(functionName: string, body: any) {
   console.log('📞 Calling:', functionName, body)
 
-  // ✅ Force session refresh before calling
-  const { data: { session }, error: sessionError } = await supabase.auth.getSession()
-
-  if (sessionError) {
-    console.error('❌ Session error:', sessionError)
-    throw new Error('Failed to get session')
+  let session = null;
+  try {
+    const { data, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError) {
+      console.warn('⚠️ Stale session detected — signing out local storage token');
+      await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+    } else {
+      session = data?.session;
+    }
+  } catch (err) {
+    console.warn('⚠️ Session lookup warning:', err);
   }
 
   if (!session) {
-    console.error('❌ No active session')
-    throw new Error('Not authenticated. Please log in.')
+    console.log('ℹ️ No active session — skipping authenticated edge function call');
+    return { success: false, message: 'Unauthenticated session' };
   }
 
   console.log('🔑 Using token:', session.access_token.substring(0, 20) + '...')

@@ -13,7 +13,7 @@ BACKEND_PID=$!
 cd ..
 
 cd frontend
-npm run dev &
+npm run dev -- --open &
 FRONTEND_PID=$!
 cd ..
 

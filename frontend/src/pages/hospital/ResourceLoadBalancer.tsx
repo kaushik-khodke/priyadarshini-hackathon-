@@ -5,8 +5,9 @@ import { Card, CardContent } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Activity, AlertTriangle, Users, TrendingUp, RefreshCw, Zap, ShieldAlert, BedDouble, Pill, ExternalLink, ChevronDown, ChevronUp, HeartPulse, Brain, Search, CheckCircle2, Pencil, Plus, Trash2, FileText, Download, Printer } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+import { API_BASE_URL } from "@/lib/api";
 
-const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || "http://localhost:8000";
+const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || import.meta.env.VITE_API_URL || API_BASE_URL;
 
 interface ForecastBreakdown {
     time_pattern: number;

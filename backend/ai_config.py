@@ -16,15 +16,15 @@ from typing import Any, Dict, List, Optional
 from google import genai
 from google.genai import types
 
-# ── Model Registry Definitions ────────────────────────────────── ────────────
+# ── Model Registry Definitions ──────────────────────────────────────────────
 MODEL_TEXT_FAST = "gemini-3.5-flash-lite"
 MODEL_TEXT_FAST_FALLBACK = "gemini-3.1-flash-lite"
 
 MODEL_TOOL_AGENT = "gemini-2.5-flash"
 MODEL_TOOL_AGENT_FALLBACK = "gemini-2.0-flash"
 
-MODEL_EMBEDDING = "gemini-embedding-001"
-MODEL_EMBEDDING_FALLBACK = "text-embedding-004"
+MODEL_EMBEDDING = "text-embedding-004"
+MODEL_EMBEDDING_FALLBACK = "embedding-001"
 
 _client_instance: Optional[genai.Client] = None
 

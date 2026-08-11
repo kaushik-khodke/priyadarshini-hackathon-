@@ -7,6 +7,7 @@ import { Loader2, Plus, AlertCircle, Clock, Activity, ScanLine, Users, AlertTria
 import { motion, AnimatePresence } from "framer-motion";
 import { TriageAssessmentModal } from "@/pages/hospital/TriageAssessmentModal";
 import { ResourceLoadBalancer } from "@/pages/hospital/ResourceLoadBalancer";
+import { API_BASE_URL } from "@/lib/api";
 
 export type PriorityLevel = "RED" | "ORANGE" | "YELLOW" | "GREEN" | "BLUE";
 
@@ -68,7 +69,7 @@ export default function HospitalDashboard({ defaultTab = 'queue' }: { defaultTab
         setPatientToAssignBed(patient);
         const { data: userData } = await supabase.auth.getUser();
         if (!userData.user) return;
-        const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || "http://localhost:8000";
+        const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || import.meta.env.VITE_API_URL || API_BASE_URL;
         try {
             const res = await fetch(`${BACKEND_URL}/resource/beds/${userData.user.id}`);
             if (res.ok) {
@@ -83,7 +84,7 @@ export default function HospitalDashboard({ defaultTab = 'queue' }: { defaultTab
 
     const confirmAssignBed = async () => {
         if (!patientToAssignBed || !selectedBedId) return;
-        const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || "http://localhost:8000";
+        const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || import.meta.env.VITE_API_URL || API_BASE_URL;
         try {
             await fetch(`${BACKEND_URL}/resource/beds/${selectedBedId}`, {
                 method: "PATCH",

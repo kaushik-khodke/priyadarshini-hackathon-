@@ -1,13 +1,10 @@
 # Stelix
 
-**Team ID:** CX030
 **Team Name:** Stelix
 
 ## Team Members
-- Omkar Bachakwar – Developer
 - Kaushik Khodke – Developer
 - Om Bhurke – Developer
-- Devansh Thaware – Developer
 
 ## Problem Statement
 Stelix is a comprehensive healthcare application designed to bridge the communication gap between patients, doctors, and pharmacists. It provides secure portals for medical tracking, consent management, and seamless communication, ensuring that critical patient data is easily accessible to authorized personnel while remaining strictly protected.

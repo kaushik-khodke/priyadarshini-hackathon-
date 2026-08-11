@@ -53,3 +53,20 @@ def calculate_seasonal_inflow_forecast(
         })
 
     return forecast
+
+
+def calculate_inflow_forecast(current_bed_occupancy_pct: float = 85.0) -> Dict[str, Any]:
+    """
+    Returns time-horizon inflow projections based on current bed occupancy percentage.
+    """
+    base_rate = max(10, int(current_bed_occupancy_pct * 1.4))
+    seasonal_data = calculate_seasonal_inflow_forecast(base_daily_inflow=float(base_rate), days_ahead=7)
+    return {
+        "success": True,
+        "current_occupancy_pct": current_bed_occupancy_pct,
+        "forecast_1h": int(base_rate * 0.05),
+        "forecast_6h": int(base_rate * 0.25),
+        "forecast_24h": base_rate,
+        "weekly_forecast": seasonal_data
+    }
+

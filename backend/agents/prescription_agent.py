@@ -23,9 +23,14 @@ class PrescriptionAgent(BaseAgent):
     description = "Verifies if a patient has a valid prescription for a medicine and extracts dosage/timing instructions."
 
     def __init__(self):
-        url = os.getenv("VITE_SUPABASE_URL")
-        key = os.getenv("SUPABASE_SERVICE_ROLE_KEY")
-        self.db: Client = create_client(url, key)
+        url = os.getenv("SUPABASE_URL") or os.getenv("VITE_SUPABASE_URL")
+        key = os.getenv("SUPABASE_SERVICE_ROLE_KEY") or os.getenv("SUPABASE_KEY") or os.getenv("VITE_SUPABASE_ANON_KEY")
+        self.db: Optional[Client] = None
+        if url and key:
+            try:
+                self.db = create_client(url, key)
+            except Exception as e:
+                print(f"⚠️ PrescriptionAgent Supabase init warning: {e}")
 
     @property
     def client(self) -> genai.Client:

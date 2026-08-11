@@ -159,7 +159,8 @@ def predict_priority(vitals_dict=None, **kwargs):
             'temperature': temp
         }])
 
-        probs = model.predict_proba(input_data)[0]
+        booster = model.get_booster()
+        probs = booster.predict(xgb.DMatrix(input_data))[0]
         max_prob_idx = int(np.argmax(probs))
         confidence = int(probs[max_prob_idx] * 100)
 

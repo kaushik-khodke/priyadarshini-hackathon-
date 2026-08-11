@@ -43,7 +43,7 @@ export function useAuth() {
         .from("profiles")
         .select("*")
         .eq("id", userId)
-        .maybeSingle(); // ✅ IMPORTANT: no error when 0 rows (fixes PGRST116 spam) [file:482]
+        .maybeSingle(); // ✅ IMPORTANT: no error when 0 rows (fixes PGRST116 spam) (file 482)
 
       if (error) throw error;
 

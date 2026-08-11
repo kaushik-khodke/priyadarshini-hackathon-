@@ -91,7 +91,7 @@ export function PatientView() {
   }, [user?.id]);
 
   const fetchPatientAndProfile = async (pid: string) => {
-    // Only select columns that definitely exist (your errors show health_id/healthid do NOT exist). [file:476]
+    // Only select columns that definitely exist (your errors show health_id/healthid do NOT exist). (file 476)
     const { data: p, error: pErr } = await supabase
       .from("patients")
       .select("id,user_id,uhid")

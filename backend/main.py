@@ -134,13 +134,7 @@ async def auto_start_ngrok_tunnel():
         print(f"ℹ️ Ngrok auto-launch notice: {e}")
 
 
-@app.get("/")
-async def root():
-    return {"status": "online", "message": "Healthcare AI API is running on port 8000"}
 
-@app.get("/health")
-async def health_check():
-    return {"status": "ok", "timestamp": time.time()}
 
 @app.exception_handler(RequestValidationError)
 async def validation_exception_handler(request: Request, exc: RequestValidationError):
@@ -159,15 +153,16 @@ client = get_ai_client()
 chat_sessions = {}
 
 try:
-    rag_service = RAGService(
-        supabase_url=os.getenv("VITE_SUPABASE_URL"),
-        supabase_key=os.getenv("SUPABASE_SERVICE_ROLE_KEY")
-    )
+    rag_service = RAGService()
 except Exception as e:
-    print(f"⚠️ RAGService initialization failed (Supabase error): {e}")
+    print(f"⚠️ RAGService initialization failed: {e}")
     rag_service = None
 
-pharmacy_service = PharmacyService()
+try:
+    pharmacy_service = PharmacyService()
+except Exception as e:
+    print(f"⚠️ PharmacyService initialization failed: {e}")
+    pharmacy_service = None
 
 try:
     outbound_call_service = OutboundCallService()
@@ -667,20 +662,7 @@ async def initiate_call(request: InitiateCallRequest):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@app.post("/create-checkout-session")
-async def create_checkout_session(request: CheckoutSessionRequest):
-    """
-    Generate a Stripe Checkout Session for an existing pending order.
-    """
-    try:
-        return await _create_stripe_checkout(
-            order_id=request.order_id,
-            success_url=request.success_url,
-            cancel_url=request.cancel_url
-        )
-    except Exception as e:
-        print(f"Checkout Error: {str(e)}")
-        raise HTTPException(status_code=500, detail=str(e))
+
 
 @app.get("/voice-pay-link")
 async def voice_pay_link(patient_id: str):

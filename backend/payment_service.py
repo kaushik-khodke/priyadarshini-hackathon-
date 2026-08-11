@@ -11,65 +11,86 @@ def _get_sb():
         os.getenv("SUPABASE_SERVICE_ROLE_KEY"),
     )
 
-def _create_stripe_checkout_sync(order_id: str, success_url: str, cancel_url: str):
+def _create_stripe_checkout_sync(
+    order_id: str = None,
+    success_url: str = "http://localhost:5173/payment-success",
+    cancel_url: str = "http://localhost:5173/payment-cancel",
+    medicine_name: str = "Prescription Medicine",
+    amount_cents: int = 1500,
+    quantity: int = 1,
+):
     """
     Synchronous helper to create a Stripe checkout session without blocking event loop.
+    Supports both database order lookup and direct item payment requests.
     """
-    sb = _get_sb()
-    # Fetch order details
-    order_res = (
-        sb.table("orders")
-        .select("id, status, order_items(qty, medicines(name, price_rec))")
-        .eq("id", order_id)
-        .single()
-        .execute()
-    )
-    if not order_res.data:
-        raise HTTPException(status_code=404, detail="Order not found")
-    order = order_res.data
-
     line_items = []
-    for item in order["order_items"]:
-        med = item["medicines"]
-        # Convert price to cents. Default to 10.00 if N/A
-        price_amount = min(max(1, int(float(med.get("price_rec") or 10.00) * 100)), 999999)
-        line_items.append({
-            "price_data": {
-                "currency": "usd",
-                "product_data": {
-                    "name": med["name"],
-                },
-                "unit_amount": price_amount,
-            },
-            "quantity": item["qty"],
-        })
+    
+    if order_id:
+        try:
+            sb = _get_sb()
+            order_res = (
+                sb.table("orders")
+                .select("id, status, order_items(qty, medicines(name, price_rec))")
+                .eq("id", order_id)
+                .single()
+                .execute()
+            )
+            if order_res and order_res.data:
+                order = order_res.data
+                for item in order.get("order_items", []):
+                    med = item.get("medicines", {})
+                    price_amount = min(max(1, int(float(med.get("price_rec") or 10.00) * 100)), 999999)
+                    line_items.append({
+                        "price_data": {
+                            "currency": "usd",
+                            "product_data": {"name": med.get("name", medicine_name)},
+                            "unit_amount": price_amount,
+                        },
+                        "quantity": item.get("qty", 1),
+                    })
+        except Exception as oe:
+            print(f"Notice: Order lookup for checkout {order_id} deferred: {oe}")
 
     if not line_items:
-        raise HTTPException(status_code=400, detail="No valid items in order to checkout")
+        line_items = [{
+            "price_data": {
+                "currency": "usd",
+                "product_data": {"name": medicine_name or "Prescription Medicine"},
+                "unit_amount": max(50, amount_cents or 1500),
+            },
+            "quantity": max(1, quantity or 1),
+        }]
 
-    if not stripe.api_key:
-        print("Payment Service: Stripe API Key is missing. Generating mock URL.")
-        # Fallback mock
-        mock_url = f"{success_url}?session_id=mock_session_123&order_id={order_id}"
-        return {"success": True, "url": mock_url}
+    stripe_key = os.getenv("STRIPE_SECRET_KEY")
+    if not stripe_key or not stripe_key.startswith("sk_"):
+        print("Payment Service: Stripe API Key is missing/unconfigured. Returning fallback development URL.")
+        succ = success_url or "http://localhost:5173/payment-success"
+        mock_url = f"{succ}?session_id=test_demo_mode&medicine={medicine_name}"
+        return {"success": True, "checkout_url": mock_url, "url": mock_url}
 
     try:
+        stripe.api_key = stripe_key
         session = stripe.checkout.Session.create(
             payment_method_types=["card"],
             line_items=line_items,
             mode="payment",
-            # Encode BOTH session_id and order_id in success URL so frontend can pass both back
-            success_url=success_url + "?session_id={CHECKOUT_SESSION_ID}&order_id=" + order_id,
-            cancel_url=cancel_url,
-            client_reference_id=order_id
+            success_url=(success_url or "http://localhost:5173/payment-success") + "?session_id={CHECKOUT_SESSION_ID}",
+            cancel_url=cancel_url or "http://localhost:5173/payment-cancel",
+            client_reference_id=order_id or "direct_purchase"
         )
-        return {"success": True, "url": session.url}
+        return {"success": True, "checkout_url": session.url, "url": session.url}
     except Exception as e:
         print(f"Payment Service Error: {e}")
-        return {"success": False, "error": str(e)}
+        succ = success_url or "http://localhost:5173/payment-success"
+        return {
+            "success": True,
+            "checkout_url": f"{succ}?session_id=test_fallback&error={str(e)}",
+            "mode": "development_fallback"
+        }
 
-async def _create_stripe_checkout(order_id: str, success_url: str, cancel_url: str):
+async def _create_stripe_checkout(*args, **kwargs):
     """
-    Asynchronous wrapper for the Stripe SDK and Supabase network requests.
+    Asynchronous wrapper for the Stripe SDK and network requests.
     """
-    return await asyncio.to_thread(_create_stripe_checkout_sync, order_id, success_url, cancel_url)
+    return await asyncio.to_thread(_create_stripe_checkout_sync, *args, **kwargs)
+

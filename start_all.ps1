@@ -6,6 +6,7 @@
 $ROOT      = Split-Path -Parent $MyInvocation.MyCommand.Path
 $BACKEND   = Join-Path $ROOT "backend"
 $FRONTEND  = Join-Path $ROOT "frontend"
+$WHATSAPP  = Join-Path $ROOT "whatsapp-gateway"
 $LINKS_FILE = Join-Path $ROOT "tunnel_links.txt"
 
 Write-Host ''
@@ -43,9 +44,22 @@ Start-Process "http://localhost:3000"
 Start-Sleep -Seconds 1
 
 # ----------------------------------------------------------
-# 3. Start Optional Public Tunnel (Serveo)
+# 3. Start WhatsApp Gateway (node index.js)
 # ----------------------------------------------------------
-Write-Host '[3/3] Checking optional public tunnel...' -ForegroundColor Yellow
+$whatsappProc = $null
+if (Test-Path $WHATSAPP) {
+    Write-Host '[3/4] Starting WhatsApp Gateway on port 3001...' -ForegroundColor Yellow
+    $whatsappProc = Start-Process -FilePath "cmd.exe" `
+        -ArgumentList "/c", "npm", "start" `
+        -WorkingDirectory $WHATSAPP `
+        -PassThru -WindowStyle Normal
+    Write-Host ('  -> WhatsApp GW PID: ' + $whatsappProc.Id) -ForegroundColor Green
+}
+
+# ----------------------------------------------------------
+# 4. Start Optional Public Tunnel (Serveo)
+# ----------------------------------------------------------
+Write-Host '[4/4] Checking optional public tunnel...' -ForegroundColor Yellow
 
 $stdoutFile = Join-Path $ROOT "serveo_stdout.txt"
 $stderrFile = Join-Path $ROOT "serveo_stderr.txt"
@@ -90,8 +104,13 @@ Write-Host '========================================' -ForegroundColor Cyan
 Write-Host ('  -> Tunnel URL: ' + $tunnelUrl) -ForegroundColor Green
 
 # ----------------------------------------------------------
-# 4. Write endpoint links file
+# Write endpoint links file
 # ----------------------------------------------------------
+$waPidStr = if ($whatsappProc) { $whatsappProc.Id } else { "N/A" }
+$pidsToStop = @($backendProc.Id, $frontendProc.Id, $tunnelProc.Id)
+if ($whatsappProc) { $pidsToStop += $whatsappProc.Id }
+$stopCmd = "Stop-Process -Id " + ($pidsToStop -join ",")
+
 $separator = '============================================================'
 $linksLines = @(
     $separator,
@@ -119,11 +138,11 @@ $linksLines = @(
     'PROCESS IDs (to stop later):',
     ('  Backend PID   :  ' + $backendProc.Id),
     ('  Frontend PID  :  ' + $frontendProc.Id),
-    ('  WhatsApp PID  :  ' + $whatsappProc.Id),
+    ('  WhatsApp PID  :  ' + $waPidStr),
     ('  Tunnel PID    :  ' + $tunnelProc.Id),
     '',
     'To stop everything run:',
-    ('  Stop-Process -Id ' + $backendProc.Id + ',' + $frontendProc.Id + ',' + $whatsappProc.Id + ',' + $tunnelProc.Id),
+    ('  ' + $stopCmd),
     $separator
 )
 

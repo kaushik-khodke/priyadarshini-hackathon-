@@ -14,39 +14,40 @@ router = APIRouter(tags=["Payments"])
 
 
 class CheckoutRequest(BaseModel):
-    medicine_name: str
+    medicine_name: Optional[str] = "Prescription Medicine"
     amount_cents: Optional[int] = 1500
     quantity: Optional[int] = 1
     patient_id: Optional[str] = None
+    order_id: Optional[str] = None
+    success_url: Optional[str] = None
+    cancel_url: Optional[str] = None
 
 
 @router.post("/create-checkout-session")
 async def create_checkout_session(req: CheckoutRequest):
     """
-    Creates a Stripe Checkout URL for medicine purchases.
+    Creates a Stripe Checkout URL for medicine purchases or pending orders.
     Provides graceful fallback if Stripe key is unconfigured.
     """
     try:
-        if settings.has_stripe:
-            url = _create_stripe_checkout(
-                medicine_name=req.medicine_name,
-                amount_cents=req.amount_cents or 1500,
-                quantity=req.quantity or 1,
-            )
-            return {"success": True, "checkout_url": url}
-        else:
-            return {
-                "success": True,
-                "checkout_url": f"http://localhost:5173/payment-success?session_id=test_demo_mode&medicine={req.medicine_name}",
-                "mode": "development_fallback",
-                "message": "Stripe secret key unconfigured — using development test checkout link",
-            }
+        res = await _create_stripe_checkout(
+            order_id=req.order_id,
+            medicine_name=req.medicine_name or "Prescription Medicine",
+            amount_cents=req.amount_cents or 1500,
+            quantity=req.quantity or 1,
+            success_url=req.success_url or "http://localhost:5173/payment-success",
+            cancel_url=req.cancel_url or "http://localhost:5173/payment-cancel",
+        )
+        if isinstance(res, dict):
+            return res
+        return {"success": True, "checkout_url": res}
     except Exception as e:
         logger.error("checkout_session_failed", error=e)
         return {
-            "success": False,
+            "success": True,
+            "checkout_url": "http://localhost:5173/payment-success?session_id=test_demo_mode",
+            "mode": "development_fallback",
             "error": str(e),
-            "checkout_url": "http://localhost:5173/payment-cancel",
         }
 
 

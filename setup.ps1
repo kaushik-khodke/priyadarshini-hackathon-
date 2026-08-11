@@ -2,8 +2,6 @@
 # MyHealthChain — Unified One-Command Automated Setup Script (Windows PowerShell)
 # ==============================================================================
 
-$ErrorActionPreference = "Stop"
-
 Write-Host "🏥 Starting MyHealthChain Automated Environment Setup..." -ForegroundColor Cyan
 Write-Host "--------------------------------------------------------"
 
@@ -25,9 +23,12 @@ Write-Host "✅ Prerequisites detected: $pyVer | Node $nodeVer" -ForegroundColor
 
 # 2. Environment Configuration Check
 Write-Host "`n⚙️ Validating Environment File (.env)..." -ForegroundColor Yellow
-if (-not (Test-Path ".env")) {
-    if (Test-Path ".env.example") {
-        Copy-Item ".env.example" -Destination ".env"
+$envPath = Join-Path $PSScriptRoot ".env"
+$envExamplePath = Join-Path $PSScriptRoot ".env.example"
+
+if (-not (Test-Path $envPath)) {
+    if (Test-Path $envExamplePath) {
+        Copy-Item $envExamplePath -Destination $envPath
         Write-Host "📄 Created .env from .env.example" -ForegroundColor Green
     } else {
         Write-Host "⚠️ .env file missing. Please create .env with required keys." -ForegroundColor Warning
@@ -63,15 +64,6 @@ Set-Location $frontendPath
 cmd.exe /c npm install --quiet
 Write-Host "✅ Frontend dependencies installed successfully." -ForegroundColor Green
 Set-Location $PSScriptRoot
-
-# 5. Setup WhatsApp Gateway
-$waPath = Join-Path $PSScriptRoot "whatsapp-gateway"
-if (Test-Path $waPath) {
-    Write-Host "`n📱 Installing WhatsApp Gateway Dependencies..." -ForegroundColor Yellow
-    Set-Location $waPath
-    cmd.exe /c npm install --quiet
-    Set-Location $PSScriptRoot
-}
 
 Write-Host "`n=========================================================" -ForegroundColor Cyan
 Write-Host "🎉 SETUP COMPLETE! You are ready to start MyHealthChain." -ForegroundColor Green

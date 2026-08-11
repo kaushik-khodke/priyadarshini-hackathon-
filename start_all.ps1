@@ -31,8 +31,8 @@ Start-Sleep -Seconds 4
 # 2. Start Frontend (vite dev)
 # ----------------------------------------------------------
 Write-Host '[2/4] Starting Frontend on port 3000...' -ForegroundColor Yellow
-$frontendProc = Start-Process -FilePath "npm" `
-    -ArgumentList "run", "dev", "--", "--port", "3000" `
+$frontendProc = Start-Process -FilePath "cmd.exe" `
+    -ArgumentList "/c", "npm", "run", "dev", "--", "--port", "3000" `
     -WorkingDirectory $FRONTEND `
     -PassThru -WindowStyle Normal
 Write-Host ('  -> Frontend PID: ' + $frontendProc.Id) -ForegroundColor Green

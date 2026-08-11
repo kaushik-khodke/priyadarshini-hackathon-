@@ -1,14 +1,14 @@
-name: Stelix Continuous Integration (CI)
+name: MyHealthChain CI/CD Pipeline
 
 on:
   push:
-    branches: [ main, oauth ]
+    branches: [ main, master, dev ]
   pull_request:
-    branches: [ main ]
+    branches: [ main, master ]
 
 jobs:
-  backend-test:
-    name: Backend Pytest & Syntax Verification
+  backend-tests:
+    name: Backend Test Suite & Diagnostics
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
@@ -21,16 +21,22 @@ jobs:
 
       - name: Install Backend Dependencies
         run: |
+          cd backend
           python -m pip install --upgrade pip
-          pip install -r backend/requirements.txt
+          pip install -r requirements.txt
+          pip install pytest httpx
 
-      - name: Run Pytest Suite
+      - name: Run Backend Pytest Suite
+        env:
+          ENVIRONMENT: testing
+          SUPABASE_URL: https://mock.supabase.co
+          SUPABASE_KEY: mock-key
         run: |
           cd backend
           pytest tests/ -v
 
-  frontend-test:
-    name: Frontend TypeScript Check & Vitest
+  frontend-build:
+    name: Frontend Typecheck & Build
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
@@ -46,7 +52,7 @@ jobs:
           cd frontend
           npm ci
 
-      - name: TypeScript Static Type Analysis
+      - name: Verify Frontend Production Build
         run: |
           cd frontend
-          npx tsc --noEmit
+          npm run build

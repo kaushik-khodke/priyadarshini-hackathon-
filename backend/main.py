@@ -52,7 +52,24 @@ from resource_load import router as resource_router
 from context_builder import ClinicalContextBuilder
 
 # Initialize FastAPI
-app = FastAPI(title="Healthcare AI Assistant", version="2.0.0")
+app = FastAPI(title="MyHealthChain Emergency Infrastructure API", version="2.0.0")
+
+# Import and mount API Routers
+from routes.health import router as health_router
+from routes.triage import router as triage_router
+from routes.pharmacy import router as pharmacy_router
+from routes.doctor import router as doctor_router
+from routes.patient import router as patient_router
+from routes.payment import router as payment_router
+from routes.whatsapp import router as whatsapp_router
+
+app.include_router(health_router)
+app.include_router(triage_router)
+app.include_router(pharmacy_router)
+app.include_router(doctor_router)
+app.include_router(patient_router)
+app.include_router(payment_router)
+app.include_router(whatsapp_router)
 app.include_router(resource_router)
 
 PORT = int(os.getenv("PORT", 8000))

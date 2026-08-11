@@ -25,9 +25,14 @@ class PharmacyAgent(BaseAgent):
     description = "Searches medicines, verifies prescriptions, creates and finalises orders, and decrements stock."
 
     def __init__(self):
-        url = os.getenv("VITE_SUPABASE_URL")
-        key = os.getenv("SUPABASE_SERVICE_ROLE_KEY")
-        self.db: Client = create_client(url, key)
+        url = os.getenv("SUPABASE_URL") or os.getenv("VITE_SUPABASE_URL")
+        key = os.getenv("SUPABASE_SERVICE_ROLE_KEY") or os.getenv("SUPABASE_KEY") or os.getenv("VITE_SUPABASE_ANON_KEY")
+        self.db: Optional[Client] = None
+        if url and key:
+            try:
+                self.db = create_client(url, key)
+            except Exception as e:
+                print(f"⚠️ PharmacyAgent Supabase init warning: {e}")
         self.prescription_agent = PrescriptionAgent()
 
     @property

@@ -27,13 +27,18 @@ MY_SECRET_KEY = os.getenv("GEMINI_API_KEY")
 
 # SUPABASE KEYS (You need to get these from your Supabase Dashboard)
 # Go to Project Settings -> API
-SUPABASE_URL = os.getenv("VITE_SUPABASE_URL")        # e.g. https://xyz.supabase.co
-SUPABASE_KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY")   # ⚠️ Use SERVICE_ROLE key to allow writing
+SUPABASE_URL = os.getenv("SUPABASE_URL") or os.getenv("VITE_SUPABASE_URL") or ""
+SUPABASE_KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY") or os.getenv("SUPABASE_KEY") or os.getenv("VITE_SUPABASE_ANON_KEY") or ""
 
 from ai_config import get_ai_client, safe_generate_content
 
 # 2. INITIALIZE CLIENTS
-supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
+supabase: Optional[Client] = None
+if SUPABASE_URL and SUPABASE_KEY:
+    try:
+        supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
+    except Exception as e:
+        print(f"⚠️ app.py Supabase init notice: {e}")
 
 # ==========================================
 # ROUTE 1: CHATBOT (RAG ENABLED)

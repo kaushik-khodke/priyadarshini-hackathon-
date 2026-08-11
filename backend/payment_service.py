@@ -6,10 +6,15 @@ from supabase import create_client
 import asyncio
 
 def _get_sb():
-    return create_client(
-        os.getenv("VITE_SUPABASE_URL"),
-        os.getenv("SUPABASE_SERVICE_ROLE_KEY"),
-    )
+    url = os.getenv("SUPABASE_URL") or os.getenv("VITE_SUPABASE_URL")
+    key = os.getenv("SUPABASE_SERVICE_ROLE_KEY") or os.getenv("SUPABASE_KEY") or os.getenv("VITE_SUPABASE_ANON_KEY")
+    if not url or not key:
+        return None
+    try:
+        return create_client(url, key)
+    except Exception as e:
+        print(f"⚠️ payment_service _get_sb warning: {e}")
+        return None
 
 def _create_stripe_checkout_sync(
     order_id: str = None,

@@ -6,10 +6,15 @@ from supabase import create_client, Client
 import requests
 
 class PharmacyService:
-    def __init__(self):
-        self.supabase_url = os.getenv("VITE_SUPABASE_URL")
-        self.supabase_key = os.getenv("SUPABASE_SERVICE_ROLE_KEY")
-        self.supabase: Client = create_client(self.supabase_url, self.supabase_key)
+    def __init__(self, supabase_url: Optional[str] = None, supabase_key: Optional[str] = None):
+        self.supabase_url = supabase_url or os.getenv("SUPABASE_URL") or os.getenv("VITE_SUPABASE_URL")
+        self.supabase_key = supabase_key or os.getenv("SUPABASE_SERVICE_ROLE_KEY") or os.getenv("SUPABASE_KEY") or os.getenv("VITE_SUPABASE_ANON_KEY")
+        self.supabase: Optional[Client] = None
+        if self.supabase_url and self.supabase_key:
+            try:
+                self.supabase = create_client(self.supabase_url, self.supabase_key)
+            except Exception as e:
+                print(f"⚠️ PharmacyService Supabase initialization notice: {e}")
 
     async def get_patient_profile(self, patient_id: str) -> Dict[str, Any]:
         """Returns patient profile, supports internal UUID, external_id, or user_id."""

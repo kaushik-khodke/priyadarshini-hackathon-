@@ -153,15 +153,16 @@ client = get_ai_client()
 chat_sessions = {}
 
 try:
-    rag_service = RAGService(
-        supabase_url=os.getenv("VITE_SUPABASE_URL"),
-        supabase_key=os.getenv("SUPABASE_SERVICE_ROLE_KEY")
-    )
+    rag_service = RAGService()
 except Exception as e:
-    print(f"⚠️ RAGService initialization failed (Supabase error): {e}")
+    print(f"⚠️ RAGService initialization failed: {e}")
     rag_service = None
 
-pharmacy_service = PharmacyService()
+try:
+    pharmacy_service = PharmacyService()
+except Exception as e:
+    print(f"⚠️ PharmacyService initialization failed: {e}")
+    pharmacy_service = None
 
 try:
     outbound_call_service = OutboundCallService()

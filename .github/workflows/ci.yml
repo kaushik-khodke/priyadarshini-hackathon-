@@ -29,8 +29,11 @@ jobs:
       - name: Run Backend Pytest Suite
         env:
           ENVIRONMENT: testing
-          SUPABASE_URL: https://mock.supabase.co
-          SUPABASE_KEY: mock-key
+          GEMINI_API_KEY: "AIzaSyDummyTestKeyForCIBuild123456789"
+          STRIPE_SECRET_KEY: "sk_test_mock_stripe_key_for_ci_12345"
+          SUPABASE_URL: "https://mock.supabase.co"
+          SUPABASE_KEY: "mock-supabase-key"
+          SUPABASE_SERVICE_ROLE_KEY: "mock-supabase-service-role-key"
         run: |
           cd backend
           pytest tests/ -v

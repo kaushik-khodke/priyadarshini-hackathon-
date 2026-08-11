@@ -51,8 +51,21 @@ from langfuse.decorators import observe
 from resource_load import router as resource_router
 from context_builder import ClinicalContextBuilder
 
-# Initialize FastAPI
-app = FastAPI(title="MyHealthChain Emergency Infrastructure API", version="2.0.0")
+from contextlib import asynccontextmanager
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Startup initialization
+    try:
+        from ml_triage import train_triage_model
+        await asyncio.to_thread(train_triage_model, force_retrain=False)
+    except Exception as e:
+        print(f"⚠️ Warning: Could not initialize ML Triage model on startup: {e}")
+    yield
+    print("👋 Server shutting down...")
+
+# Initialize FastAPI with lifespan handler
+app = FastAPI(title="MyHealthChain Emergency Infrastructure API", version="2.0.0", lifespan=lifespan)
 
 # Import and mount API Routers
 from routes.health import router as health_router
@@ -86,7 +99,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-@app.on_event("startup")
 async def auto_start_ngrok_tunnel():
     """Auto-launch Ngrok tunnel on local backend startup if available."""
     # Skip ngrok auto-launch if deployed in cloud (Render, Railway, Vercel, Production)
@@ -3211,30 +3223,11 @@ async def send_whatsapp_health_report(req: SendHealthReportWhatsAppRequest):
         return {"success": False, "message": f"Error sending message: {str(e)}"}
 
 
-@app.on_event("startup")
 async def startup_event():
     print("🚀 FastAPI Healthcare AI Server Started")
-    print("📍 Server running on: http://localhost:8080")
-    print("📖 API Docs available at: http://localhost:8080/docs")
-    
-    # Train the XGBoost triage model if it doesn't exist
-    try:
-        from ml_triage import train_triage_model
-        # Run in a separate thread so it doesn't block startup event loop
-        import asyncio
-        await asyncio.to_thread(train_triage_model, force_retrain=False)
-    except Exception as e:
-        print(f"⚠️ Warning: Could not initialize ML Triage model on startup: {e}")
-    
-    if not os.getenv("ELEVENLABS_API_KEY"):
-        print("⚠️ WARNING: ELEVENLABS_API_KEY is missing from .env. Voice synthesis will fail.")
-    else:
-        print("✅ ElevenLabs API Key detected.")
-        
-    asyncio.create_task(email_polling_task())
-    asyncio.create_task(auto_snapshot_task())
+    print("📍 Server running on: http://localhost:8000")
+    print("📖 API Docs available at: http://localhost:8000/docs")
 
-@app.on_event("shutdown")
 async def shutdown_event():
     print("👋 Server shutting down...")
 

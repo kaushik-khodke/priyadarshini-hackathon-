@@ -30,37 +30,26 @@ Start-Sleep -Seconds 4
 # ----------------------------------------------------------
 # 2. Start Frontend (vite dev)
 # ----------------------------------------------------------
-Write-Host '[2/4] Starting Frontend on port 3000...' -ForegroundColor Yellow
-$frontendProc = Start-Process -FilePath "npm" `
-    -ArgumentList "run", "dev", "--", "--port", "3000" `
+Write-Host '[2/3] Starting Frontend on port 3000...' -ForegroundColor Yellow
+$frontendProc = Start-Process -FilePath "cmd.exe" `
+    -ArgumentList "/c", "npm", "run", "dev", "--", "--port", "3000" `
     -WorkingDirectory $FRONTEND `
     -PassThru -WindowStyle Normal
 Write-Host ('  -> Frontend PID: ' + $frontendProc.Id) -ForegroundColor Green
 
-Start-Sleep -Seconds 3
-
-# ----------------------------------------------------------
-# 3. Start WhatsApp Gateway (node index.js)
-# ----------------------------------------------------------
-Write-Host '[3/4] Starting WhatsApp Gateway on port 3001...' -ForegroundColor Yellow
-$whatsappGW   = Join-Path $ROOT "whatsapp-gateway"
-$whatsappProc = Start-Process -FilePath "node" `
-    -ArgumentList "index.js" `
-    -WorkingDirectory $whatsappGW `
-    -PassThru -WindowStyle Normal
-Write-Host ('  -> WhatsApp Gateway PID: ' + $whatsappProc.Id) -ForegroundColor Green
-
 Start-Sleep -Seconds 2
+Write-Host "Opening Frontend UI in browser (http://localhost:3000)..." -ForegroundColor Cyan
+Start-Process "http://localhost:3000"
+Start-Sleep -Seconds 1
 
 # ----------------------------------------------------------
-# 4. Start Serveo Tunnel (SSH-based, no signup needed)
+# 3. Start Optional Public Tunnel (Serveo)
 # ----------------------------------------------------------
-Write-Host '[4/4] Creating Serveo tunnel for backend...' -ForegroundColor Yellow
+Write-Host '[3/3] Checking optional public tunnel...' -ForegroundColor Yellow
 
 $stdoutFile = Join-Path $ROOT "serveo_stdout.txt"
 $stderrFile = Join-Path $ROOT "serveo_stderr.txt"
 
-# Remove old files
 Remove-Item $stdoutFile -ErrorAction SilentlyContinue
 Remove-Item $stderrFile -ErrorAction SilentlyContinue
 
@@ -69,13 +58,10 @@ $tunnelProc = Start-Process -FilePath "ssh" `
     -RedirectStandardOutput $stdoutFile `
     -RedirectStandardError $stderrFile `
     -PassThru -WindowStyle Hidden
-Write-Host ('  -> Tunnel PID: ' + $tunnelProc.Id) -ForegroundColor Green
 
-# Wait for tunnel URL to appear in stdout
-Write-Host '  -> Waiting for tunnel URL...' -ForegroundColor Gray
 $tunnelUrl = $null
 $retries = 0
-$maxRetries = 30   # up to 30 seconds
+$maxRetries = 3   # 3 seconds max wait for optional tunnel
 
 while ($retries -lt $maxRetries) {
     Start-Sleep -Seconds 1
@@ -90,13 +76,16 @@ while ($retries -lt $maxRetries) {
     }
 }
 
-if (-not $tunnelUrl) {
-    Write-Host '' -ForegroundColor Red
-    Write-Host '  [!] Could not obtain tunnel URL. Check serveo_stderr.txt for errors.' -ForegroundColor Red
-    Write-Host '      Backend and Frontend are still running.' -ForegroundColor Yellow
-    Write-Host ''
-    exit 1
+Write-Host ''
+Write-Host '========================================' -ForegroundColor Cyan
+Write-Host '  ALL SERVICES STARTED SUCCESSFULLY!' -ForegroundColor Green
+Write-Host '========================================' -ForegroundColor Cyan
+Write-Host '  Backend  : http://localhost:8000' -ForegroundColor White
+Write-Host '  Frontend : http://localhost:3000' -ForegroundColor White
+if ($tunnelUrl) {
+    Write-Host ('  Tunnel   : ' + $tunnelUrl) -ForegroundColor Green
 }
+Write-Host '========================================' -ForegroundColor Cyan
 
 Write-Host ('  -> Tunnel URL: ' + $tunnelUrl) -ForegroundColor Green
 

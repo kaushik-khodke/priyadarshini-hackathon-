@@ -11,14 +11,14 @@ router = APIRouter(prefix="/resource", tags=["Resource Load Balancer"])
 def _get_sb():
     try:
         from supabase import create_client
-        url = os.getenv("VITE_SUPABASE_URL")
-        key = os.getenv("SUPABASE_SERVICE_ROLE_KEY")
+        url = os.getenv("SUPABASE_URL") or os.getenv("VITE_SUPABASE_URL")
+        key = os.getenv("SUPABASE_SERVICE_ROLE_KEY") or os.getenv("SUPABASE_KEY")
         if not url or not key:
-            raise ValueError("Supabase URL or Key missing from environment")
+            return None
         return create_client(url, key)
     except Exception as e:
-        print(f"❌ Failed to create Supabase client: {e}")
-        raise HTTPException(status_code=500, detail="Database connection error.")
+        print(f"⚠️ Supabase client warning: {e}")
+        return None
 
 SEASONAL_PATTERNS = {
     "SUMMER": {

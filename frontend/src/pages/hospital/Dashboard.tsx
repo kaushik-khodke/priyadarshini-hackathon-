@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/lib/supabase";
+import { API_BASE_URL } from "@/lib/api";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Loader2, Plus, AlertCircle, Clock, Activity, ScanLine, Users, AlertTriangle, Timer, CheckCircle, X, Bell, TrendingUp, BedDouble } from "lucide-react";
@@ -68,7 +69,7 @@ export default function HospitalDashboard({ defaultTab = 'queue' }: { defaultTab
         setPatientToAssignBed(patient);
         const { data: userData } = await supabase.auth.getUser();
         if (!userData.user) return;
-        const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || "http://localhost:8000";
+        const BACKEND_URL = API_BASE_URL;
         try {
             const res = await fetch(`${BACKEND_URL}/resource/beds/${userData.user.id}`);
             if (res.ok) {
@@ -83,7 +84,7 @@ export default function HospitalDashboard({ defaultTab = 'queue' }: { defaultTab
 
     const confirmAssignBed = async () => {
         if (!patientToAssignBed || !selectedBedId) return;
-        const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || "http://localhost:8000";
+        const BACKEND_URL = API_BASE_URL;
         try {
             await fetch(`${BACKEND_URL}/resource/beds/${selectedBedId}`, {
                 method: "PATCH",

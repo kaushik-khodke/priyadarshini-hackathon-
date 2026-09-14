@@ -8,6 +8,7 @@ from typing import Any, Dict, List, Optional
 from supabase import create_client, Client
 
 from agents.base_agent import BaseAgent, AgentResult
+from core.observability import safe_observe
 
 
 class RefillAgent(BaseAgent):
@@ -25,26 +26,30 @@ class RefillAgent(BaseAgent):
                 print(f"⚠️ RefillAgent Supabase init warning: {e}")
 
     def _resolve_patient_id(self, user_id: str) -> Optional[str]:
-        res = (
-            self.db.table("patients")
-            .select("id")
-            .eq("user_id", user_id)
-            .maybe_single()
-            .execute()
-        )
-        if not res or not getattr(res, 'data', None):
-            try:
-                new_pt = self.db.table("patients").insert({
-                    "user_id": user_id,
-                    "full_name": "New Patient",
-                    "phone": "+10000000000"
-                }).execute()
-                return new_pt.data[0]["id"]
-            except Exception as e:
-                print("Failed to auto-create patient:", e)
-                return None
-        return res.data["id"]
+        if not user_id or not self.db:
+            return None
+        try:
+            res = (
+                self.db.table("patients")
+                .select("id")
+                .eq("user_id", user_id)
+                .maybe_single()
+                .execute()
+            )
+            if res and getattr(res, 'data', None):
+                return res.data["id"]
+            
+            new_pt = self.db.table("patients").insert({
+                "user_id": user_id,
+                "full_name": "New Patient",
+                "phone": "+10000000000"
+            }).execute()
+            return new_pt.data[0]["id"] if new_pt and new_pt.data else None
+        except Exception as e:
+            print(f"⚠️ RefillAgent patient lookup notice: {e}")
+            return None
 
+    @safe_observe()
     def get_refill_candidates(self, patient_id: str, days_ahead: int = 7) -> List[Dict]:
         """Returns medicines predicted to run out within `days_ahead` days."""
         candidates = []
@@ -93,6 +98,7 @@ class RefillAgent(BaseAgent):
         }).execute()
         return res.data[0] if res.data else {"error": "insert failed"}
 
+    @safe_observe()
     async def run(self, task: str, context: Dict[str, Any]) -> AgentResult:
         user_id = context.get("user_id")
         days_ahead = int(context.get("days_ahead", 7))

@@ -6,9 +6,8 @@ import io
 import PyPDF2
 import os
 import sys
-import asyncio
-from typing import List, Optional
-from langfuse.decorators import observe
+from typing import List, Dict, Any, Optional
+from core.observability import safe_observe, safe_update_observation
 
 if sys.stdout and hasattr(sys.stdout, "reconfigure"):
     try:
@@ -43,7 +42,7 @@ class RAGService:
     def client(self) -> genai.Client:
         return get_ai_client()
     
-    @observe()
+    @safe_observe()
     async def search_records(
         self, 
         user_id: str, 
@@ -85,7 +84,7 @@ class RAGService:
             print(f"❌ RAG Search Error: {e}")
             return ""
     
-    @observe()
+    @safe_observe()
     async def process_document(
         self,
         file_url: str,

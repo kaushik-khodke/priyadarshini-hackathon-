@@ -1,7 +1,7 @@
 """
 ai_config.py
 Centralized AI Configuration, Client Management, and Safe API Execution Wrapper
-for MyHealthChain.
+for MyHealthChain with full Langfuse AI Observability.
 
 Hybrid Model Architecture:
 - MODEL_TEXT_FAST ("gemini-3.5-flash-lite"): Optimized for fast direct Q&A, OCR, Summaries, RAG, and Insights.
@@ -15,6 +15,8 @@ import time
 from typing import Any, Dict, List, Optional
 from google import genai
 from google.genai import types
+
+from core.observability import safe_observe, safe_update_observation
 
 # ── Model Registry Definitions ──────────────────────────────────────────────
 MODEL_TEXT_FAST = "gemini-3.5-flash-lite"
@@ -43,6 +45,27 @@ def get_ai_client() -> genai.Client:
     return _client_instance
 
 
+def _format_input_for_telemetry(contents: Any) -> Any:
+    """Helper to convert various contents formats (str, list, Part, etc.) into clean telemetry input."""
+    if isinstance(contents, str):
+        return contents
+    if isinstance(contents, list):
+        formatted = []
+        for item in contents:
+            if isinstance(item, str):
+                formatted.append(item)
+            elif hasattr(item, "text") and item.text:
+                formatted.append(item.text)
+            elif hasattr(item, "parts"):
+                parts_text = [p.text for p in getattr(item, "parts", []) if hasattr(p, "text") and p.text]
+                formatted.append(" ".join(parts_text) if parts_text else str(item))
+            else:
+                formatted.append(str(item))
+        return formatted if len(formatted) > 1 else (formatted[0] if formatted else str(contents))
+    return str(contents)
+
+
+@safe_observe(as_type="generation", name="gemini_generate_content")
 async def safe_generate_content(
     contents: Any,
     task_type: str = "text_fast",
@@ -54,6 +77,7 @@ async def safe_generate_content(
     1. Automatic model selection based on task_type ("text_fast" or "tool_agent")
     2. Model fallback if model is unavailable or throws 404 / 400
     3. Exponential backoff retry on 429 Rate Limit (RESOURCE_EXHAUSTED)
+    4. Automatic Langfuse Generation recording (prompts, outputs, model name, token metrics)
     """
     if client is None:
         client = get_ai_client()
@@ -73,6 +97,26 @@ async def safe_generate_content(
                     contents=contents,
                     config=config
                 )
+
+                # Extract token usage and response output for Langfuse Generation tracking
+                usage = None
+                if hasattr(response, "usage_metadata") and response.usage_metadata:
+                    usage = {
+                        "input": getattr(response.usage_metadata, "prompt_token_count", None),
+                        "output": getattr(response.usage_metadata, "candidates_token_count", None),
+                        "total": getattr(response.usage_metadata, "total_token_count", None),
+                    }
+
+                resp_output = getattr(response, "text", None) or str(response)
+
+                safe_update_observation(
+                    input=_format_input_for_telemetry(contents),
+                    output=resp_output,
+                    model=model_name,
+                    usage=usage,
+                    metadata={"task_type": task_type, "model_selected": model_name, "attempt": attempt + 1}
+                )
+
                 return response
             except Exception as e:
                 last_exception = e
@@ -93,10 +137,17 @@ async def safe_generate_content(
                     await asyncio.sleep(1)
 
     if last_exception:
+        safe_update_observation(
+            input=_format_input_for_telemetry(contents),
+            output=f"ERROR: {str(last_exception)}",
+            model=primary_model,
+            metadata={"task_type": task_type, "error": str(last_exception)}
+        )
         raise last_exception
     raise RuntimeError("Failed to generate content after retries.")
 
 
+@safe_observe(name="gemini_embed_content")
 async def safe_embed_content(
     contents: str,
     task_type: str = "RETRIEVAL_DOCUMENT",
@@ -104,7 +155,8 @@ async def safe_embed_content(
     client: Optional[genai.Client] = None
 ) -> Any:
     """
-    Safely invoke client.models.embed_content with automatic fallback for embedding models.
+    Safely invoke client.models.embed_content with automatic fallback for embedding models
+    and Langfuse observation tracing.
     """
     if client is None:
         client = get_ai_client()
@@ -124,6 +176,11 @@ async def safe_embed_content(
                 contents=contents,
                 config=config
             )
+            safe_update_observation(
+                input=contents[:500] if isinstance(contents, str) else str(contents)[:500],
+                model=model_name,
+                metadata={"task_type": task_type, "output_dimensionality": output_dimensionality}
+            )
             return res
         except Exception as e:
             last_exception = e
@@ -138,6 +195,11 @@ async def safe_embed_content(
                         client.models.embed_content,
                         model=model_name,
                         contents=contents
+                    )
+                    safe_update_observation(
+                        input=contents[:500] if isinstance(contents, str) else str(contents)[:500],
+                        model=model_name,
+                        metadata={"task_type": task_type}
                     )
                     return res
                 except Exception:

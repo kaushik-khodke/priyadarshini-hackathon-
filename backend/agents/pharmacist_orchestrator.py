@@ -12,6 +12,7 @@ from google import genai
 from google.genai import types
 from supabase import create_client, Client
 
+from core.observability import safe_observe, safe_update_trace, safe_update_observation
 from agents.base_agent import AgentResult
 from agents.pharmacy_agent import PharmacyAgent
 from agents.refill_agent import RefillAgent
@@ -171,6 +172,7 @@ class PharmacistOrchestratorAgent:
         if len(self._sessions[session_id]) > max_msgs:
             self._sessions[session_id] = self._sessions[session_id][-max_msgs:]
 
+    @safe_observe(name="pharmacist_tool_dispatch")
     async def _dispatch(self, tool_name: str, args: Dict) -> AgentResult:
         if tool_name == "fetch_table_data":
              return await asyncio.to_thread(self._fetch_table_data, args.get("table_name", ""), args.get("select_columns", "*"))
@@ -189,8 +191,16 @@ class PharmacistOrchestratorAgent:
             return await self.health.run(args.get("query", ""), ctx)
         return AgentResult(success=False, message=f"Unknown tool: {tool_name}", agent_name="pharmacist_orchestrator")
 
+    @safe_observe(name="pharmacist_orchestrator_workflow")
     async def run(self, message: str, language: str = "en") -> Dict[str, Any]:
         session_id = "pharmacist_global_session"
+        safe_update_trace(
+            user_id="pharmacist_superuser",
+            session_id=session_id,
+            tags=["pharmacist-ai", "superuser", "multi-agent"],
+            metadata={"language": language},
+            input=message
+        )
         history = self._get_history(session_id)[-12:]
         
         history_contents = []

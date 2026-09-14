@@ -47,7 +47,7 @@ from ml_engine import analyze_risk, parse_medical_text
 from payment_service import _create_stripe_checkout
 from outbound_call_service import OutboundCallService
 from ml_triage import train_triage_model, predict_priority
-from langfuse.decorators import observe
+from core.observability import safe_observe, safe_update_trace, safe_update_observation, safe_flush
 from resource_load import router as resource_router
 from context_builder import ClinicalContextBuilder
 
@@ -62,7 +62,8 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         print(f"⚠️ Warning: Could not initialize ML Triage model on startup: {e}")
     yield
-    print("👋 Server shutting down...")
+    print("👋 Server shutting down — flushing observability traces...")
+    safe_flush()
 
 # Initialize FastAPI with lifespan handler
 app = FastAPI(title="MyHealthChain Emergency Infrastructure API", version="2.0.0", lifespan=lifespan)
@@ -1041,7 +1042,7 @@ async def verify_prescription(patient_id: str, medicine_name: str):
 
 
 @app.post("/verify-rx-upload")
-@observe()
+@safe_observe(name="verify_rx_upload")
 async def verify_rx_upload(
     patient_id: str = Form(...),
     medicine_name: str = Form(...),
@@ -1514,7 +1515,7 @@ app.router.lifespan_context = lifespan
 
 
 @app.post("/pharmacy/chat")
-@observe()
+@safe_observe(name="pharmacy_chat_endpoint")
 async def pharmacy_chat(request: PharmacyChatRequest):
     """
     Expert Pharmacy Agent — powered by the multi-agent orchestrator.
@@ -1712,11 +1713,13 @@ async def voice_place_order_endpoint(request: Request):
 
 
 @app.post("/patient/smart-insights")
+@safe_observe(name="patient_smart_insights")
 async def get_smart_insights(request: SmartInsightsRequest):
     """
     Generate AI correlation insights based on adherence and lifestyle routines.
     """
     try:
+        safe_update_trace(user_id=request.user_id, tags=["patient-insights", "lifestyle"])
         sb = _get_sb()
         # 1. Fetch adherence logs
         med_res = sb.table("medication_logs").select("status").eq("user_id", request.user_id).order("created_at", desc=True).limit(50).execute()
@@ -1744,6 +1747,7 @@ async def get_smart_insights(request: SmartInsightsRequest):
         return {"success": False, "insight": "Start logging your doses and habits to receive personalized AI insights on how your lifestyle impacts your medication effectiveness!"}
 
 @app.post("/patient/daily-agenda")
+@safe_observe(name="patient_daily_agenda")
 async def get_daily_agenda(request: DailyAgendaRequest):
     """
     Generate a personalized AI daily agenda using:
@@ -1752,6 +1756,7 @@ async def get_daily_agenda(request: DailyAgendaRequest):
     Returns a structured JSON agenda with medicines list, hydration goal, steps goal, and a tip.
     """
     try:
+        safe_update_trace(user_id=request.user_id, tags=["daily-agenda", "patient-care"])
         sb = _get_sb()
 
         # 0. Resolve auth user_id → patients.id (orders.patient_id references patients.id)
@@ -1824,7 +1829,7 @@ Rules:
 - daily_tip must reference their specific situation
 - Return ONLY the JSON, nothing else"""
 
-        response = safe_generate_content(
+        response = await safe_generate_content(
             contents=prompt,
             task_type="text_fast"
         )
@@ -1852,6 +1857,7 @@ Rules:
 
 @app.post("/health_trends")
 @app.post("/patient/health-trends")
+@safe_observe(name="health_trends")
 async def get_health_trends(request: HealthAnalysisRequest):
     """
     Get historical health trends (BP, Sugar, etc.) from uploaded records.
@@ -1936,7 +1942,7 @@ async def root():
 # Format: { user_id: [ {"role": "user", "parts": ["msg"]}, {"role": "model", "parts": ["response"]} ] }
 
 @app.post("/chat")
-@observe()
+@safe_observe(name="patient_chat_rag")
 async def chat(request: ChatRequest):
     """
     Main chat endpoint with RAG support, context window, and optional voice output
@@ -1947,6 +1953,7 @@ async def chat(request: ChatRequest):
         print(f"🔐 Use Records: {request.use_records}")
         
         user_id = request.user_id or "anonymous"
+        safe_update_trace(user_id=user_id, tags=["rag-chat", "patient"], input=request.message)
         
         # Initialize history for user if not exists
         if user_id not in chat_sessions:
@@ -2174,11 +2181,13 @@ async def synthesize_voice(request: dict):
 @app.post("/analyze-record")
 @app.post("/analyze_document")
 @app.post("/analyze-document")
+@safe_observe(name="process_medical_document")
 async def process_document(request: DocumentProcessRequest):
     """
     Process uploaded medical documents and create embeddings
     """
     try:
+        safe_update_trace(user_id=request.patient_id, tags=["document-ocr", "rag-ingestion"])
         print(f"📥 Processing document: {request.file_url}")
         
         result = await rag_service.process_document(
@@ -2206,12 +2215,14 @@ async def process_document(request: DocumentProcessRequest):
 @app.post("/analyze-health")
 @app.post("/patient/analyze")
 @app.post("/analyze")
+@safe_observe(name="analyze_patient_health")
 async def analyze_health(request: HealthAnalysisRequest):
     """
     Analyze patient health risk using ML and Gemini, fully aggregated with patients,
     records, triage queue, health routines, and active medications via ClinicalContextBuilder.
     """
     try:
+        safe_update_trace(user_id=request.user_id, tags=["health-analysis", "clinical-ml"])
         sb = _get_sb()
         builder = ClinicalContextBuilder(
             user_id=request.user_id,
@@ -2693,6 +2704,7 @@ class AgentChatRequest(BaseModel):
     use_voice: bool = False
 
 @app.post("/agent/chat")
+@safe_observe(name="agent_chat_multi_agent")
 async def agent_chat(request: AgentChatRequest):
     """
     Multi-agent orchestrated chat endpoint.
@@ -2700,6 +2712,12 @@ async def agent_chat(request: AgentChatRequest):
     enforcing that all data access is scoped to request.user_id.
     """
     try:
+        safe_update_trace(
+            user_id=request.user_id,
+            tags=["patient-agent-chat", "multi-agent"],
+            metadata={"language": request.language, "use_voice": request.use_voice},
+            input=request.message
+        )
         print(f"🧠 Orchestrator query from user {request.user_id}: {request.message}")
         result = await _orchestrator.run(
             message=request.message,
@@ -2742,6 +2760,7 @@ async def agent_chat(request: AgentChatRequest):
 # ==========================================
 
 @app.post("/pharmacist/ai-query", response_model=ChatResponse)
+@safe_observe(name="pharmacist_ai_query")
 async def pharmacist_ai_query(req: PharmacistAIRequest):
     """
     Superuser endpoint powered by the multi-agent PharmacistOrchestrator.

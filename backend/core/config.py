@@ -39,8 +39,9 @@ class Settings(BaseModel):
 
     # AI & ML
     GEMINI_API_KEY: str = Field(default_factory=lambda: os.getenv("GEMINI_API_KEY", ""))
-    LANGFUSE_PUBLIC_KEY: Optional[str] = Field(default_factory=lambda: os.getenv("LANGFUSE_PUBLIC_KEY"))
-    LANGFUSE_SECRET_KEY: Optional[str] = Field(default_factory=lambda: os.getenv("LANGFUSE_SECRET_KEY"))
+    LANGFUSE_PUBLIC_KEY: Optional[str] = Field(default_factory=lambda: (os.getenv("LANGFUSE_PUBLIC_KEY") or "").strip("'\""))
+    LANGFUSE_SECRET_KEY: Optional[str] = Field(default_factory=lambda: (os.getenv("LANGFUSE_SECRET_KEY") or "").strip("'\""))
+    LANGFUSE_HOST: str = Field(default_factory=lambda: (os.getenv("LANGFUSE_HOST") or os.getenv("LANGFUSE_BASE_URL") or "https://cloud.langfuse.com").strip("'\""))
 
     # Integrations
     STRIPE_SECRET_KEY: Optional[str] = Field(default_factory=lambda: os.getenv("STRIPE_SECRET_KEY"))
@@ -61,6 +62,10 @@ class Settings(BaseModel):
     @property
     def has_gemini(self) -> bool:
         return bool(self.GEMINI_API_KEY and len(self.GEMINI_API_KEY) > 10)
+
+    @property
+    def has_langfuse(self) -> bool:
+        return bool(self.LANGFUSE_PUBLIC_KEY and self.LANGFUSE_SECRET_KEY)
 
     @property
     def has_stripe(self) -> bool:

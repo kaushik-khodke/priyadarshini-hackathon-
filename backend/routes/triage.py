@@ -9,6 +9,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 from ml_triage import predict_priority
 from core.logger import logger
+from core.observability import safe_observe
 
 router = APIRouter(tags=["Clinical Triage & ML"])
 
@@ -25,6 +26,7 @@ class TriageRequest(BaseModel):
 
 @router.post("/predict-triage")
 @router.post("/triage/analyze")
+@safe_observe()
 async def analyze_triage(req: TriageRequest):
     """
     Evaluates patient vital signs and chief complaint using the XGBoost ESI ML classifier.

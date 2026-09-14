@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from supabase import create_client, Client
 
 from agents.base_agent import BaseAgent, AgentResult
+from core.observability import safe_observe
 
 class DoctorAgent(BaseAgent):
     name = "doctor_agent"
@@ -26,6 +27,7 @@ class DoctorAgent(BaseAgent):
         res = self.db.table("doctors").select("id").eq("user_id", user_id).maybe_single().execute()
         return res.data["id"] if res.data else None
 
+    @safe_observe()
     async def update_assignment(self, user_id: str, status: str, assignment_id: Optional[str] = None, ward: Optional[str] = None) -> AgentResult:
         """Updates the status of a specific assignment by ID or Ward name."""
         try:
@@ -59,6 +61,7 @@ class DoctorAgent(BaseAgent):
         except Exception as e:
             return AgentResult(success=False, agent_name=self.name, message=f"Error updating assignment: {str(e)}")
 
+    @safe_observe()
     async def get_my_assignments(self, user_id: str) -> AgentResult:
         """Fetches all pending assignments for the doctor."""
         try:
@@ -72,6 +75,7 @@ class DoctorAgent(BaseAgent):
         except Exception as e:
             return AgentResult(success=False, agent_name=self.name, message=f"Error fetching assignments: {str(e)}")
 
+    @safe_observe()
     async def run(self, task: str, context: Dict[str, Any]) -> AgentResult:
         user_id = context.get("user_id")
         action = context.get("action", "get_assignments") # update_status | get_assignments

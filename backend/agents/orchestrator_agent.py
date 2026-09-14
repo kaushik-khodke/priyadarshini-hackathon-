@@ -150,6 +150,7 @@ GENERAL RULES:
 
 
 
+from core.observability import safe_observe, safe_update_trace, safe_update_observation
 from ai_config import get_ai_client, MODEL_TOOL_AGENT, MODEL_TOOL_AGENT_FALLBACK
 
 class OrchestratorAgent:
@@ -180,6 +181,7 @@ class OrchestratorAgent:
         if len(self._sessions[user_id]) > max_msgs:
             self._sessions[user_id] = self._sessions[user_id][-max_msgs:]
 
+    @safe_observe(name="agent_tool_dispatch")
     async def _dispatch(self, tool_name: str, args: Dict, user_id: str) -> AgentResult:
         base_ctx = {"user_id": user_id}
         if tool_name == "call_pharmacy_agent":
@@ -202,8 +204,15 @@ class OrchestratorAgent:
             return await self.doctor.run(args.get("action", ""), ctx)
         return AgentResult(success=False, message=f"Unknown tool: {tool_name}", agent_name="orchestrator")
 
+    @safe_observe(name="orchestrator_agent_workflow")
     async def run(self, message: str, user_id: str, language: str = "en", role: str = "patient") -> Dict[str, Any]:
         print(f"DEBUG: Orchestrator.run - Role: {role}, User: {user_id}, Msg: {message}")
+        safe_update_trace(
+            user_id=user_id,
+            tags=["multi-agent", "orchestrator", role],
+            metadata={"role": role, "language": language},
+            input=message
+        )
         safety_check = await self.safety.run(message)
         if not safety_check.success:
             return {"success": False, "response": safety_check.message, "agents_used": ["safety_agent"], "steps": []}
@@ -241,8 +250,9 @@ class OrchestratorAgent:
                             response = await asyncio.to_thread(chat.send_message, user_prompt)
                             break
                         except Exception as e:
-                            if ("429" in str(e) or "RESOURCE_EXHAUSTED" in str(e) or "quota" in str(e).lower()) and attempt < 2:
-                                print(f"⏳ [{model_name}] Rate limit hit, retrying in 1s (attempt {attempt+1})...")
+                            err_s = str(e).lower()
+                            if ("429" in err_s or "resource_exhausted" in err_s or "quota" in err_s or "disconnected" in err_s or "protocol" in err_s or "503" in err_s) and attempt < 2:
+                                print(f"⏳ [{model_name}] Transient error ({str(e)[:60]}), retrying in 1s (attempt {attempt+1})...")
                                 await asyncio.sleep(1)
                             else:
                                 raise e
@@ -250,8 +260,9 @@ class OrchestratorAgent:
                         break
                 except Exception as me:
                     last_err = me
-                    if "429" in str(me) or "RESOURCE_EXHAUSTED" in str(me) or "quota" in str(me).lower() or "404" in str(me):
-                        print(f"⚠️ Model {model_name} quota/error: {str(me)[:100]}. Trying fallback model...")
+                    err_s = str(me).lower()
+                    if "429" in err_s or "resource_exhausted" in err_s or "quota" in err_s or "404" in err_s or "disconnected" in err_s or "protocol" in err_s or "remoteprotocolerror" in err_s:
+                        print(f"⚠️ Model {model_name} quota/network error: {str(me)[:100]}. Trying fallback model...")
                         continue
                     else:
                         raise me
@@ -305,8 +316,9 @@ class OrchestratorAgent:
                         response = await asyncio.to_thread(chat.send_message, tool_responses)
                         break
                     except Exception as e:
-                        if ("429" in str(e) or "RESOURCE_EXHAUSTED" in str(e) or "quota" in str(e).lower()) and attempt < 2:
-                            print(f"⏳ Tool turn rate limit hit, retrying in 1s (attempt {attempt+1})...")
+                        err_s = str(e).lower()
+                        if ("429" in err_s or "resource_exhausted" in err_s or "quota" in err_s or "disconnected" in err_s or "protocol" in err_s or "503" in err_s) and attempt < 2:
+                            print(f"⏳ Tool turn rate limit/transient error hit, retrying in 1s (attempt {attempt+1})...")
                             await asyncio.sleep(1)
                         else:
                             raise e

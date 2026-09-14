@@ -11,10 +11,13 @@ from fastapi import APIRouter
 from core.config import settings
 from core.logger import logger
 
+from core.observability import safe_observe, is_langfuse_active
+
 router = APIRouter(tags=["Health & Diagnostics"])
 
 
 @router.get("/")
+@safe_observe()
 async def root():
     """Welcome root endpoint providing service information."""
     return {
@@ -28,6 +31,7 @@ async def root():
 
 
 @router.get("/health")
+@safe_observe()
 async def health_check():
     """
     Comprehensive system health check endpoint.
@@ -49,6 +53,7 @@ async def health_check():
 
     integrations_status = {
         "gemini": "configured" if settings.has_gemini else "development_fallback",
+        "langfuse": "configured" if is_langfuse_active() else "development_fallback",
         "stripe": "configured" if settings.has_stripe else "development_fallback",
         "pinata_ipfs": "configured" if settings.has_pinata else "development_fallback",
         "twilio": "configured" if settings.has_twilio else "development_fallback",

@@ -11,7 +11,7 @@ from typing import Any, Dict, List, Optional
 from supabase import create_client, Client
 from google import genai
 from google.genai import types
-from langfuse.decorators import observe
+from core.observability import safe_observe
 
 from agents.base_agent import BaseAgent, AgentResult
 
@@ -68,7 +68,7 @@ class PrescriptionAgent(BaseAgent):
         )
         return res.data or []
 
-    @observe()
+    @safe_observe()
     async def verify_and_extract(self, medicine_name: str, patient_id: str) -> Dict[str, Any]:
         """
         Check existing prescriptions and extract amount/timing using Gemini.
@@ -121,7 +121,7 @@ class PrescriptionAgent(BaseAgent):
             print(f"⚠️ PrescriptionAgent extraction failed: {e}")
             return {"verified": False, "error": str(e), "message": "Internal error during prescription verification."}
 
-    @observe()
+    @safe_observe()
     async def run(self, task: str, context: Dict[str, Any]) -> AgentResult:
         """
         context must contain:

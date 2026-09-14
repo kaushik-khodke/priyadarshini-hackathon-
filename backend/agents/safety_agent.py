@@ -2,7 +2,7 @@ from typing import Any, Dict
 import os
 import asyncio
 from google import genai
-from langfuse.decorators import observe
+from core.observability import safe_observe
 from agents.base_agent import BaseAgent, AgentResult
 
 from ai_config import safe_generate_content, get_ai_client
@@ -15,7 +15,7 @@ class SafetyAgent(BaseAgent):
     def client(self) -> genai.Client:
         return get_ai_client()
 
-    @observe()
+    @safe_observe()
     async def run(self, message: str, context: Dict[str, Any] = None) -> AgentResult:
         """
         Analyzes the user message for safety. Returns success=True if Safe, False if Malicious.

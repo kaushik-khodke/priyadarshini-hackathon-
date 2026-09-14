@@ -8,6 +8,9 @@ import { motion, AnimatePresence } from "framer-motion";
 import { API_BASE_URL } from "@/lib/api";
 
 const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || import.meta.env.VITE_API_URL || API_BASE_URL;
+import { API_BASE_URL } from "@/lib/api";
+
+const BACKEND_URL = API_BASE_URL;
 
 interface ForecastBreakdown {
     time_pattern: number;

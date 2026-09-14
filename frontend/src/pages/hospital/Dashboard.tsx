@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/lib/supabase";
+import { API_BASE_URL } from "@/lib/api";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Loader2, Plus, AlertCircle, Clock, Activity, ScanLine, Users, AlertTriangle, Timer, CheckCircle, X, Bell, TrendingUp, BedDouble } from "lucide-react";
